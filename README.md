@@ -52,6 +52,11 @@ inpatient-companio1.0x/
 ├── docs/                      # 产品文档（PRD/需求/原型说明）
 ├── specs/                     # 技术规格（架构/数据库/接口设计等）
 ├── dev-docs/                  # 阶段开发文档（12个阶段）
+├── 部署文档/                   # 部署说明 + Docker/Nginx 参考配置
+├── docker-compose.yml         # Docker 一键编排（MySQL + 后端 + 前端）
+├── Dockerfile.frontend        # 前端镜像（构建后由 Nginx 托管）
+├── nginx.conf                 # 前端静态托管 + /api 反向代理
+├── .env.example               # Docker 环境变量模板
 ├── index.html                 # 前端入口
 ├── package.json               # 前端依赖
 ├── vite.config.ts             # Vite 配置
@@ -101,6 +106,53 @@ npm run dev
 - 管理员端：`/` 或 `/admin`
 - 家属端：`/family`
 - 护工端：`/caregiver`
+
+## Docker 快速部署
+
+仓库已内置 Docker 编排，一条命令即可拉起 MySQL + 后端 + 前端 Nginx，无需本地安装 Node.js / Java / Maven / MySQL。
+
+### 前置依赖
+
+- Docker ≥ 24（含 Docker Compose v2）
+
+### 步骤
+
+1. 准备环境变量（首次部署必须执行）：
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   编辑 `.env`，至少修改数据库密码与 `APP_JWT_SECRET`（生产环境务必使用长随机字符串）。
+
+2. 构建并启动：
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   首次构建会下载依赖并编译前后端，耗时数分钟。启动顺序由 `depends_on` 与 MySQL 健康检查保证：MySQL → 后端（Flyway 自动建表）→ 前端。
+
+3. 访问（默认 80 端口）：
+
+   | 终端 | 地址 |
+   |------|------|
+   | 管理员后台 | `http://localhost/` |
+   | 家属端 H5 | `http://localhost/family` |
+   | 护工端 H5 | `http://localhost/caregiver` |
+
+### 常用命令
+
+```bash
+docker compose logs -f backend   # 查看后端日志
+docker compose ps                # 查看容器状态
+docker compose down              # 停止并移除容器（保留数据卷）
+docker compose down -v           # 停止并删除数据卷（清空数据库，谨慎）
+```
+
+> 数据通过名为 `mysql-data` 的 Docker 卷持久化，`down` 不会丢数据，`down -v` 会清空。
+>
+> 镜像相关文件说明：后端镜像为 `backend/Dockerfile`，前端镜像为 `Dockerfile.frontend` + `nginx.conf`。更详细的部署方案（含非 Docker 的 Nginx / systemd 方式）参见 [`部署文档/部署说明.md`](部署文档/部署说明.md)。
 
 ## 业务闭环
 
