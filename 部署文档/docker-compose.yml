@@ -1,0 +1,58 @@
+# 一键编排：MySQL + 后端 + 前端 Nginx
+# 使用前请：
+#   1) 把 Dockerfile.backend 复制到仓库 backend/ 目录，Dockerfile.frontend 与 nginx.conf 复制到仓库根目录
+#      （或按下面 build.context / dockerfile 路径调整）
+#   2) 修改下面的数据库密码与 JWT 密钥
+# 启动：docker compose up -d --build
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: inpatient-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root-strong-pass
+      MYSQL_DATABASE: inpatient_companio
+      MYSQL_USER: inpatient
+      MYSQL_PASSWORD: inpatient-strong-pass
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uinpatient", "-pinpatient-strong-pass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../Dockerfile.backend
+    container_name: inpatient-backend
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/inpatient_companio?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false"
+      SPRING_DATASOURCE_USERNAME: inpatient
+      SPRING_DATASOURCE_PASSWORD: inpatient-strong-pass
+      APP_JWT_SECRET: "please-change-this-to-a-long-random-production-secret"
+      SERVER_ADDRESS: "0.0.0.0"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: inpatient-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
